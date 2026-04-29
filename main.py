@@ -213,12 +213,21 @@ async def get_summary(user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=500, detail="Supabase not configured")
     
     try:
-        # Fetch receipts and settings
-        receipts_res = supabase.table("receipts").select("*").eq("user_id", user.id).execute()
-        receipts = receipts_res.data
+        # Fetch receipts safely
+        try:
+            receipts_res = supabase.table("receipts").select("*").eq("user_id", user.id).execute()
+            receipts = receipts_res.data if receipts_res else []
+        except Exception as e:
+            print(f"Error fetching receipts: {e}")
+            receipts = []
         
-        settings_res = supabase.table("tax_settings").select("*").eq("user_id", user.id).maybe_single().execute()
-        settings = settings_res.data or {"annual_income": 0}
+        # Fetch settings safely
+        try:
+            settings_res = supabase.table("tax_settings").select("*").eq("user_id", user.id).maybe_single().execute()
+            settings = settings_res.data if (settings_res and settings_res.data) else {"annual_income": 0}
+        except Exception as e:
+            print(f"Error fetching settings: {e}")
+            settings = {"annual_income": 0}
         
         # Simple aggregation
         summary = {
